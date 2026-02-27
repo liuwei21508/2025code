@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>浙江大学老师通讯作者文章统计爬虫</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+        
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+        }
+        
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+        
+        .card {
+            background: white;
+            border-radius: 16px;
+            padding: 30px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+        }
+        
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 25px;
+        }
+        
+        .form-group {
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .form-group label {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+        
+        .form-group input, .form-group select {
+            padding: 12px 16px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 15px;
+            transition: all 0.3s;
+        }
+        
+        .form-group input:focus, .form-group select:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+        
+        .form-group input::placeholder {
+            color: #aaa;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 14px 40px;
+            font-size: 16px;
+            font-weight: 600;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
+        }
+        
+        .btn-primary:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .btn-secondary {
+            background: #f0f0f0;
+            color: #333;
+            border: none;
+            padding: 10px 24px;
+            font-size: 14px;
+            font-weight: 600;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-right: 10px;
+        }
+        
+        .btn-secondary:hover {
+            background: #e0e0e0;
+        }
+        
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 40px;
+        }
+        
+        .loading.active {
+            display: block;
+        }
+        
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 4px solid #f0f0f0;
+            border-top-color: #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        .results {
+            display: none;
+        }
+        
+        .results.active {
+            display: block;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 25px;
+            border-radius: 12px;
+            text-align: center;
+        }
+        
+        .stat-card h3 {
+            font-size: 2.5em;
+            margin-bottom: 5px;
+        }
+        
+        .stat-card p {
+            opacity: 0.9;
+            font-size: 14px;
+        }
+        
+        .section-title {
+            font-size: 1.3em;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+        
+        .chart-container {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 25px;
+        }
+        
+        .chart-bar {
+            display: flex;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+        
+        .chart-label {
+            width: 100px;
+            font-size: 13px;
+            color: #666;
+            text-align: right;
+            margin-right: 15px;
+            flex-shrink: 0;
+        }
+        
+        .chart-bar-inner {
+            flex: 1;
+            height: 28px;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            padding-right: 10px;
+            color: white;
+            font-size: 12px;
+            font-weight: 600;
+            min-width: 40px;
+        }
+        
+        .papers-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        
+        .papers-table th, .papers-table td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #e0e0e0;
+        }
+        
+        .papers-table th {
+            background: #f8f9fa;
+            font-weight: 600;
+            color: #333;
+            font-size: 13px;
+        }
+        
+        .papers-table td {
+            font-size: 13px;
+            color: #555;
+        }
+        
+        .papers-table tr:hover {
+            background: #f8f9fa;
+        }
+        
+        .download-buttons {
+            margin-top: 30px;
+            text-align: center;
+        }
+        
+        .error-message {
+            background: #ffebee;
+            color: #c62828;
+            padding: 15px 20px;
+            border-radius: 10px;
+            margin-top: 20px;
+            display: none;
+        }
+        
+        .error-message.active {
+            display: block;
+        }
+        
+        .info-box {
+            background: #e3f2fd;
+            border-left: 4px solid #2196f3;
+            padding: 15px 20px;
+            border-radius: 0 10px 10px 0;
+            margin-bottom: 20px;
+        }
+        
+        .info-box p {
+            color: #1565c0;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+        
+        .tag {
+            display: inline-block;
+            background: #e0e0e0;
+            color: #555;
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 12px;
+            margin-right: 5px;
+        }
+        
+        .tag.primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📚 浙江大学老师通讯作者文章统计</h1>
+            <p>基于 PubMed 数据库的学术文章爬虫工具</p>
+        </div>
+        
+        <div class="card">
+            <div class="info-box">
+                <p>
+                    <strong>使用说明：</strong><br>
+                    1. 输入老师姓名（支持中英文，如：Wang Di 或 王迪）<br>
+                    2. 可选择指定年份范围、单位、学院<br>
+                    3. 勾选"启用LetPub查询IF/JCR"可自动获取期刊影响因子和分区（较慢）<br>
+                    4. 点击"开始搜索"按钮，等待爬虫抓取数据<br>
+                    5. 搜索完成后可下载 Excel 报表和 NLM 引用格式文件
+                </p>
+            </div>
+            
+            <form id="searchForm">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="professor_name">老师姓名 *</label>
+                        <input type="text" id="professor_name" name="professor_name" 
+                               placeholder="如：Wang Di 或 王迪" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="affiliation">单位</label>
+                        <input type="text" id="affiliation" name="affiliation" 
+                               value="Zhejiang University" placeholder="如：Zhejiang University">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="department">学院/系</label>
+                        <input type="text" id="department" name="department" 
+                               value="School of Medicine" placeholder="如：School of Medicine">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="start_year">开始年份</label>
+                        <input type="number" id="start_year" name="start_year" 
+                               placeholder="如：2019" min="1900" max="2100">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="end_year">结束年份</label>
+                        <input type="number" id="end_year" name="end_year" 
+                               placeholder="如：2024" min="1900" max="2100">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="max_results">最大结果数</label>
+                        <select id="max_results" name="max_results">
+                            <option value="50">50篇</option>
+                            <option value="100" selected>100篇</option>
+                            <option value="200">200篇</option>
+                            <option value="500">500篇</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="enable_letpub">
+                            <input type="checkbox" id="enable_letpub" name="enable_letpub" style="margin-right: 8px;">
+                            启用LetPub查询IF/JCR
+                        </label>
+                        <p style="font-size: 12px; color: #999; margin-top: 5px;">
+                            自动查询期刊影响因子和JCR分区（较慢）
+                        </p>
+                    </div>
+                </div>
+                
+                <div style="text-align: center;">
+                    <button type="submit" class="btn-primary" id="searchBtn">
+                        <span>🔍</span> 开始搜索
+                    </button>
+                </div>
+            </form>
+            
+            <div class="error-message" id="errorMessage"></div>
+        </div>
+        
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p style="color: #666; font-size: 16px;">正在从 PubMed 抓取数据，请稍候...</p>
+            <p style="color: #999; font-size: 13px; margin-top: 10px;">如启用LetPub查询，可能需要更长时间...</p>
+        </div>
+        
+        <div class="results" id="results">
+            <div class="card">
+                <h2 class="section-title">📊 统计概览</h2>
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <h3 id="totalPapers">0</h3>
+                        <p>总文章数</p>
+                    </div>
+                    <div class="stat-card">
+                        <h3 id="targetPapers">0</h3>
+                        <p>通讯作者文章数</p>
+                    </div>
+                </div>
+                
+                <h2 class="section-title">📈 年度分布</h2>
+                <div class="chart-container" id="yearChart">
+                    <!-- 动态生成 -->
+                </div>
+                
+                <h2 class="section-title">📰 期刊分布</h2>
+                <div class="chart-container" id="journalChart">
+                    <!-- 动态生成 -->
+                </div>
+                
+                <h2 class="section-title">📑 文章列表（前10篇预览）</h2>
+                <div style="overflow-x: auto;">
+                    <table class="papers-table">
+                        <thead>
+                            <tr>
+                                <th>标题</th>
+                                <th>期刊</th>
+                                <th>年份</th>
+                                <th>通讯作者</th>
+                            </tr>
+                        </thead>
+                        <tbody id="papersTableBody">
+                            <!-- 动态生成 -->
+                        </tbody>
+                    </table>
+                </div>
+                
+                <div class="download-buttons">
+                    <button class="btn-primary" id="downloadExcel">
+                        <span>📊</span> 下载 Excel 报表
+                    </button>
+                    <button class="btn-secondary" id="downloadNLM">
+                        <span>📝</span> 下载 NLM 引用
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        let currentTaskId = null;
+        
+        document.getElementById('searchForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const formData = {
+                professor_name: document.getElementById('professor_name').value,
+                affiliation: document.getElementById('affiliation').value,
+                department: document.getElementById('department').value,
+                start_year: document.getElementById('start_year').value,
+                end_year: document.getElementById('end_year').value,
+                max_results: parseInt(document.getElementById('max_results').value),
+                enable_letpub: document.getElementById('enable_letpub').checked
+            };
+            
+            // 显示加载状态
+            document.getElementById('loading').classList.add('active');
+            document.getElementById('results').classList.remove('active');
+            document.getElementById('errorMessage').classList.remove('active');
+            document.getElementById('searchBtn').disabled = true;
+            
+            try {
+                const response = await fetch('/api/search', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(formData)
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    currentTaskId = data.task_id;
+                    displayResults(data.stats);
+                } else {
+                    showError(data.error || '搜索失败');
+                }
+            } catch (error) {
+                showError('网络错误：' + error.message);
+            } finally {
+                document.getElementById('loading').classList.remove('active');
+                document.getElementById('searchBtn').disabled = false;
+            }
+        });
+        
+        function displayResults(stats) {
+            document.getElementById('results').classList.add('active');
+            
+            // 更新统计数据
+            document.getElementById('totalPapers').textContent = stats.total_papers;
+            document.getElementById('targetPapers').textContent = stats.target_author_papers;
+            
+            // 生成年度分布图表
+            const yearChart = document.getElementById('yearChart');
+            yearChart.innerHTML = '';
+            if (stats.years && Object.keys(stats.years).length > 0) {
+                const maxCount = Math.max(...Object.values(stats.years));
+                Object.entries(stats.years)
+                    .sort((a, b) => a[0] - b[0])
+                    .forEach(([year, count]) => {
+                        const percentage = (count / maxCount * 100).toFixed(1);
+                        yearChart.innerHTML += `
+                            <div class="chart-bar">
+                                <div class="chart-label">${year}</div>
+                                <div class="chart-bar-inner" style="width: ${percentage}%">${count}</div>
+                            </div>
+                        `;
+                    });
+            } else {
+                yearChart.innerHTML = '<p style="color: #999; text-align: center;">暂无年度数据</p>';
+            }
+            
+            // 生成期刊分布图表
+            const journalChart = document.getElementById('journalChart');
+            journalChart.innerHTML = '';
+            if (stats.journals && Object.keys(stats.journals).length > 0) {
+                const sortedJournals = Object.entries(stats.journals)
+                    .sort((a, b) => b[1] - a[1])
+                    .slice(0, 10);
+                const maxCount = sortedJournals[0][1];
+                sortedJournals.forEach(([journal, count]) => {
+                    const percentage = (count / maxCount * 100).toFixed(1);
+                    const shortName = journal.length > 25 ? journal.substring(0, 25) + '...' : journal;
+                    journalChart.innerHTML += `
+                        <div class="chart-bar">
+                            <div class="chart-label" title="${journal}">${shortName}</div>
+                            <div class="chart-bar-inner" style="width: ${percentage}%">${count}</div>
+                        </div>
+                    `;
+                });
+            } else {
+                journalChart.innerHTML = '<p style="color: #999; text-align: center;">暂无期刊数据</p>';
+            }
+            
+            // 生成文章列表
+            const tableBody = document.getElementById('papersTableBody');
+            tableBody.innerHTML = '';
+            if (stats.papers_list && stats.papers_list.length > 0) {
+                stats.papers_list.forEach(paper => {
+                    tableBody.innerHTML += `
+                        <tr>
+                            <td>${paper.title}</td>
+                            <td>${paper.journal}</td>
+                            <td>${paper.year}</td>
+                            <td>${paper.corresponding_author}</td>
+                        </tr>
+                    `;
+                });
+            } else {
+                tableBody.innerHTML = '<tr><td colspan="4" style="text-align: center; color: #999;">暂无文章数据</td></tr>';
+            }
+            
+            // 滚动到结果区域
+            document.getElementById('results').scrollIntoView({ behavior: 'smooth' });
+        }
+        
+        function showError(message) {
+            const errorDiv = document.getElementById('errorMessage');
+            errorDiv.textContent = '❌ ' + message;
+            errorDiv.classList.add('active');
+        }
+        
+        document.getElementById('downloadExcel').addEventListener('click', function() {
+            if (currentTaskId) {
+                window.location.href = `/api/download/excel/${currentTaskId}`;
+            }
+        });
+        
+        document.getElementById('downloadNLM').addEventListener('click', function() {
+            if (currentTaskId) {
+                window.location.href = `/api/download/nlm/${currentTaskId}`;
+            }
+        });
+    </script>
+</body>
+</html>
