@@ -1,0 +1,233 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <h5 class="mb-0">文献引用格式化</h5>
+    </div>
+    <div class="card-body">
+        <form id="citationForm">
+            <div class="mb-3">
+                <label for="citationText" class="form-label">原始文献引用:</label>
+                <textarea class="form-control" id="citationText" rows="4" placeholder="请输入文献引用内容">{{ sample_citation }}</textarea>
+            </div>
+            
+            <div class="mb-3">
+                <label for="correspondingAuthors" class="form-label">通讯作者 (用逗号分隔):</label>
+                <input type="text" class="form-control" id="correspondingAuthors" placeholder="例如: Liu W, Wang D">
+            </div>
+            
+            <div class="mb-3">
+                <label for="coFirstAuthors" class="form-label">共同第一作者 (用逗号分隔):</label>
+                <input type="text" class="form-control" id="coFirstAuthors" placeholder="例如: Tian R, Xue Z">
+            </div>
+            
+            <button type="submit" class="btn btn-primary">格式化</button>
+            <button type="button" class="btn btn-secondary" id="sampleBtn">加载示例</button>
+        </form>
+        
+        <div class="mt-4" id="resultSection" style="display: none;">
+            <h5>格式化结果:</h5>
+            <div class="border p-3 bg-light citation-formatted" id="formattedCitation">
+                <!-- 格式化结果将显示在这里 -->
+            </div>
+            <button class="btn btn-success mt-2" id="copyBtn">复制到剪贴板</button>
+            <button class="btn btn-info mt-2" id="exportWordBtn">导出到Word</button>
+        </div>
+    </div>
+</div>
+
+<div class="card mt-4">
+    <div class="card-header">
+        <h5 class="mb-0">批量处理</h5>
+    </div>
+    <div class="card-body">
+        <form id="batchForm">
+            <div class="mb-3">
+                <label for="batchCitations" class="form-label">批量文献引用 (每行一条):</label>
+                <textarea class="form-control" id="batchCitations" rows="6" placeholder="请输入多条文献引用，每行一条"></textarea>
+            </div>
+            
+            <div class="mb-3">
+                <label for="batchCorrespondingAuthors" class="form-label">通讯作者 (用逗号分隔):</label>
+                <input type="text" class="form-control" id="batchCorrespondingAuthors" placeholder="例如: Liu W, Wang D">
+            </div>
+            
+            <div class="mb-3">
+                <label for="batchCoFirstAuthors" class="form-label">共同第一作者 (用逗号分隔):</label>
+                <input type="text" class="form-control" id="batchCoFirstAuthors" placeholder="例如: Tian R, Xue Z">
+            </div>
+            
+            <button type="submit" class="btn btn-primary">批量格式化</button>
+        </form>
+        
+        <div class="mt-4" id="batchResultSection" style="display: none;">
+            <h5>批量格式化结果:</h5>
+            <div class="border p-3 bg-light">
+                <pre id="batchFormattedCitationsText"></pre>
+                <div id="batchFormattedCitationsHtml" style="display: none;"></div>
+            </div>
+            <button class="btn btn-success mt-2" id="copyBatchBtn">复制全部到剪贴板</button>
+            <button class="btn btn-info mt-2" id="exportBatchWordBtn">导出全部到Word</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+$(document).ready(function() {
+    // 示例文献引用
+    const sampleCitation = "Tian R, Xue Z, Chen Y, Qi Y, Zhang J, Yuan J, Ruan D, Lin J, Liu J, Wang D, Ye Y, Liu W. Integrating cross-sample and cross-modal data for spatial transcriptomics and metabolomics with SpatialMETA. Nat Commun. 2025 Oct 6;16(1):8855. doi: 10.1038/s41467-025-63915-z. PMID: 41053019; PMCID: PMC12500918.";
+    
+    // 加载示例按钮事件
+    $('#sampleBtn').click(function() {
+        $('#citationText').val(sampleCitation);
+    });
+    
+    // 单个格式化表单提交事件
+    $('#citationForm').submit(function(e) {
+        e.preventDefault();
+        
+        const citationText = $('#citationText').val();
+        const correspondingAuthors = $('#correspondingAuthors').val().split(',').map(s => s.trim()).filter(s => s.length > 0);
+        const coFirstAuthors = $('#coFirstAuthors').val().split(',').map(s => s.trim()).filter(s => s.length > 0);
+        
+        $.ajax({
+            url: '/format',
+            method: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify({
+                citation: citationText,
+                corresponding_authors: correspondingAuthors,
+                co_first_authors: coFirstAuthors
+            }),
+            success: function(response) {
+                $('#formattedCitation').html(response.formatted_citation);
+                $('#resultSection').show();
+            },
+            error: function(xhr, status, error) {
+                alert('格式化过程中出现错误: ' + error);
+            }
+        });
+    });
+    
+    // 批量格式化表单提交事件
+    $('#batchForm').submit(function(e) {
+        e.preventDefault();
+        
+        const batchCitations = $('#batchCitations').val().split('\n').filter(s => s.trim().length > 0);
+        const correspondingAuthors = $('#batchCorrespondingAuthors').val().split(',').map(s => s.trim()).filter(s => s.length > 0);
+        const coFirstAuthors = $('#batchCoFirstAuthors').val().split(',').map(s => s.trim()).filter(s => s.length > 0);
+        
+        // 调用批量处理端点
+        $.ajax({
+            url: '/batch_format',
+            method: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify({
+                citations: batchCitations,
+                corresponding_authors: correspondingAuthors,
+                co_first_authors: coFirstAuthors
+            }),
+            success: function(response) {
+                // 显示纯文本格式（用于查看）
+                $('#batchFormattedCitationsText').text(response.formatted_citations.join('\n\n'));
+                // 存储HTML格式（用于导出Word）
+                $('#batchFormattedCitationsHtml').html(response.formatted_citations.join('<br><br>'));
+                $('#batchResultSection').show();
+            },
+            error: function(xhr, status, error) {
+                alert('批量处理过程中出现错误: ' + error);
+            }
+        });
+    });
+    
+    // 复制单个结果到剪贴板
+    $('#copyBtn').click(function() {
+        const htmlContent = $('#formattedCitation').html();
+        // 创建临时元素来获取纯文本内容
+        const tempDiv = document.createElement('div');
+        tempDiv.innerHTML = htmlContent;
+        const text = tempDiv.textContent || tempDiv.innerText || '';
+        navigator.clipboard.writeText(text).then(() => {
+            alert('已复制到剪贴板');
+        }).catch(err => {
+            console.error('复制失败: ', err);
+        });
+    });
+    
+    // 复制批量结果到剪贴板
+    $('#copyBatchBtn').click(function() {
+        const text = $('#batchFormattedCitationsText').text();
+        navigator.clipboard.writeText(text).then(() => {
+            alert('已复制到剪贴板');
+        }).catch(err => {
+            console.error('复制失败: ', err);
+        });
+    });
+    
+    // 导出单个结果到Word
+    $('#exportWordBtn').click(function() {
+        const content = $('#formattedCitation').html();
+        
+        $.ajax({
+            url: '/export_word',
+            method: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify({
+                content: content
+            }),
+            xhrFields: {
+                responseType: 'blob'
+            },
+            success: function(data, status, xhr) {
+                // 创建下载链接
+                const blob = new Blob([data], {type: 'application/msword'});
+                const url = window.URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = 'citation_formatted.doc';
+                link.click();
+                window.URL.revokeObjectURL(url);
+                alert('已导出到Word文档');
+            },
+            error: function(xhr, status, error) {
+                alert('导出过程中出现错误: ' + error);
+            }
+        });
+    });
+    
+    // 导出批量结果到Word
+    $('#exportBatchWordBtn').click(function() {
+        const content = $('#batchFormattedCitationsHtml').html();
+        
+        $.ajax({
+            url: '/export_batch_word',
+            method: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify({
+                content: content
+            }),
+            xhrFields: {
+                responseType: 'blob'
+            },
+            success: function(data, status, xhr) {
+                // 创建下载链接
+                const blob = new Blob([data], {type: 'application/msword'});
+                const url = window.URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = 'batch_citations_formatted.doc';
+                link.click();
+                window.URL.revokeObjectURL(url);
+                alert('已导出到Word文档');
+            },
+            error: function(xhr, status, error) {
+                alert('导出过程中出现错误: ' + error);
+            }
+        });
+    });
+});
+</script>
+{% endblock %}
